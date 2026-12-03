@@ -1,0 +1,17 @@
+{
+  "name": "Puestas en marcha · SAT Vicente García",
+  "short_name": "Puestas",
+  "description": "Guías de puesta en marcha con checklist y manuales oficiales.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b3b40",
+  "theme_color": "#0b3b40",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
