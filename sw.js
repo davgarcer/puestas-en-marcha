@@ -1,5 +1,5 @@
 /* Service worker: la app abre sin cobertura y los manuales quedan guardados en el iPad */
-const VERSION = 'pm-v2';
+const VERSION = 'pm-v3';
 const SHELL = ['./', './index.html', './app.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

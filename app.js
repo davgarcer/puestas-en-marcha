@@ -73,7 +73,7 @@ async function refrescar(silencioso) {
 async function autoSincronizar() {
   for (const [id, v] of Object.entries(S.visitas)) {
     if (v.estado === 'hecha' || synced.has(id)) continue;
-    const falta = arr(v.modelos).some(s => { const m = norm(s); if (!m) return false; const a = v.archivos && v.archivos[m.id]; return !a || (!a.guia && findAp(m)) || !arr(a.docs).length; });
+    const falta = arr(v.modelos).some(s => { const m = norm(s); if (!m) return false; const a = v.archivos && v.archivos[m.id]; return !a || (!a.guia && findAp(m)) || !arr(a.docs).some(d => d.tipo === 'IU' || d.tipo === 'IM'); });
     if (!falta) continue;
     synced.add(id);
     try { const j = await api('sincronizar', { id }); if (j.visita) { S.visitas[id] = j.visita; ls.set('estado', S); render(); } } catch (e) {}
@@ -90,7 +90,7 @@ function findAp(m) { const all = Object.assign({}, fichas, S.aparatos); if (all[
 function items(a) { return arr(a && a.checklist).flatMap(s => arr(s.items).map(i => i && i.id)); }
 function prog(v, m) { const a = findAp(m); if (!a) return { d: 0, t: 0 }; const h = v.hecho || {}; const ids = items(a); return { d: ids.filter(i => h[m.id + '__' + i]).length, t: ids.length }; }
 function vprog(v) { let d = 0, t = 0; arr(v.modelos).forEach(s => { const m = norm(s); if (m) { const p = prog(v, m); d += p.d; t += p.t; } }); return { d, t }; }
-function manualDe(a) { if (!a) return null; if (a.manual && safe(a.manual.u)) return a.manual; const d = arr(a.docs).find(x => x.tipo === 'IU' && safe(x.u)); return d ? { u: d.u, t: d.t } : null; }
+function manualDe(a) { if (!a) return null; if (a.manual && safe(a.manual.u) && a.manual.tipo !== 'IM' && /\.pdf($|\?)/i.test(a.manual.u)) return a.manual; const d = arr(a.docs).find(x => x.tipo === 'IU' && safe(x.u)); return d ? { u: d.u, t: d.t } : null; }
 function fdate(s) { if (!s) return 'Sin fecha'; const d = new Date(s + 'T12:00'); return isNaN(d) ? esc(s) : d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }); }
 function pendientes() { const set = new Set(); Object.values(S.visitas).filter(v => v.estado !== 'hecha').forEach(v => arr(v.modelos).forEach(s => { const m = norm(s); if (m && !findAp(m)) set.add(m.label); })); return [...set]; }
 async function copiar(t) { try { await navigator.clipboard.writeText(t); toast('Copiado'); } catch (e) { toast('Mantén pulsado el texto para copiarlo'); } }
@@ -173,7 +173,8 @@ function docsHtml(a, m, v) {
   const man = manualDe(a) || (docs.find(d => d.tipo === 'IU') ? { u: docs.find(d => d.tipo === 'IU').u } : null);
   let h = '';
   if (man) h += `<button class="main" data-pdf="${esc(man.u)}" data-p="1">Manual del usuario<small>Abrir aquí · funciona sin cobertura</small></button>`;
-  docs.filter(d => d.tipo !== 'IU').slice(0, 6).forEach(d => { h += `<a href="${esc(safe(d.u))}" target="_blank" rel="noopener">${esc(d.t || 'Documento')}${d.s ? `<small>${esc(d.s)}</small>` : ''}</a>`; });
+  else { const im = (a && a.manual && a.manual.tipo === 'IM' && safe(a.manual.u)) ? a.manual : docs.find(d => d.tipo === 'IM'); if (im) h += `<a class="main" href="${esc(safe(im.u))}" target="_blank" rel="noopener">Manual interactivo<small>Web oficial · necesita conexión</small></a>`; }
+  docs.filter(d => d.tipo !== 'IU' && !(d.tipo === 'IM' && !man)).slice(0, 6).forEach(d => { h += `<a href="${esc(safe(d.u))}" target="_blank" rel="noopener">${esc(d.t || 'Documento')}${d.s ? `<small>${esc(d.s)}</small>` : ''}</a>`; });
   if (!docs.length && m.v) h += `<a href="https://www.siemens-home.bsh-group.com/es/es/productservice/${esc(m.enr)}-${esc(m.v)}" target="_blank" rel="noopener">Página oficial Siemens<small>Manuales y ficha</small></a>`;
   if (v && v.carpeta && safe(v.carpeta.url)) h += `<a class="drive" href="${esc(safe(v.carpeta.url))}" target="_blank" rel="noopener">Carpeta de la visita<small>${arr(arch && arch.docs).length} archivo(s) en Drive</small></a>`;
   return `<div class="docs">${h}</div>`;
@@ -184,7 +185,7 @@ function checklistHtml(a, m, v) {
   return arr(a.checklist).map(s => { const its = arr(s.items); const dn = its.filter(i => h[m.id + '__' + i.id]).length;
     return `<div class="sec"><h3>${esc(s.titulo)}</h3>${v ? `<span class="pill">${dn}/${its.length}</span>` : ''}</div>` + its.map(i => { const k = m.id + '__' + i.id, on = !!h[k];
       return `<div class="ln ${on ? 'done' : ''} ${v ? '' : 'ro'}">${v ? `<button class="ck" data-k="${esc(k)}" aria-pressed="${on}" aria-label="Marcar ${esc(i.t)}"><span class="box"></span></button>` : '<span class="ck"></span>'}
-      <div><span class="t" ${v ? `data-k="${esc(k)}"` : ''}>${esc(i.t)}</span>${i.d ? `<span class="d">${esc(i.d)}</span>` : ''}</div>${refBtn(a, i.ref)}</div>`; }).join(''); }).join('') || '<p class="muted">Sin checklist.</p>';
+      <div><span class="t" ${v ? `data-k="${esc(k)}"` : ''}>${esc(i.t)}</span>${i.d ? `<span class="d">${esc(i.d)}</span>` : ''}${i.ref && i.ref.u && i.ref.s ? `<span class="d">Manual › ${esc(i.ref.s)}</span>` : ''}</div>${refBtn(a, i.ref)}</div>`; }).join(''); }).join('') || '<p class="muted">Sin checklist.</p>';
 }
 
 function asideHtml(a) {
